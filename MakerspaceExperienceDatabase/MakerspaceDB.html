@@ -20,7 +20,7 @@
     <h2>Makerspace Student Experience</h2>
     <div id="statusMsg">Loading...</div>
 
-    <!-- update experience form with dropdowns -->
+    <!-- update experience form with Dropdowns -->
     <div class="section-box">
         <h3>Update Student Tool Experience</h3>
         <label for="studentSelect">Student:</label>
@@ -50,6 +50,7 @@
                 <th>Grade</th>
                 <th>
                     <label for="tableToolSelect">Tool: </label>
+                    //added dropdown for tools
                     <select id="tableToolSelect"></select>
                 </th>
                 <th>Action</th>
@@ -86,7 +87,7 @@
             xR.onreadystatechange = function () {
                 if (this.readyState == 4 && this.status == 200) {
                     let data = JSON.parse(this.responseText);
-
+                    //sends updates to server in background in json
                     if (data["item"] == "userTable") {
                         statusMsg.innerText = "Loaded student database.";
                         cachedUsers = data["users"];
@@ -109,12 +110,12 @@
         }
 
         function populateDropdowns(users, tools) {
-            // keep track of what was selected before refreshing
+            // keep track of what was selected before refreshing/saving
             let prevStudent = studentSelect.value;
             let prevTool = toolSelect.value;
             let prevTableTool = tableToolSelect.value;
 
-            // Populate Student Dropdown
+            // populate student dropdown
             studentSelect.innerHTML = users.map(u =>
                 `<option value="${u.id}">${u.username} (${u.id})</option>`
             ).join("");
@@ -138,7 +139,7 @@
 
             syncLevelDropdown();
         }
-        // automatically set the level dropdown to match the selected student + tool
+        // automatically set the level dropdown at the top to match the selected student + tool
         function syncLevelDropdown() {
             let selectedUser = cachedUsers.find(u => u.id === studentSelect.value);
             let selectedTool = toolSelect.value;
@@ -148,7 +149,7 @@
                 levelSelect.value = "None";
             }
         }
-
+        //updates the table for each selected tool at the top
         function renderTable() {
             let selectedTool = tableToolSelect.value;
             let bodyHTML = "";
@@ -175,15 +176,16 @@
 
         updateExpBtn.addEventListener("click", function () {
             if (!studentSelect.value || !toolSelect.value) return;
-             // Switch the table column to the tool you just updated so you see the change right away
+             // switch the table column to the tool you just updated so you see the change right away
             tableToolSelect.value = toolSelect.value;
+            //sends skill to python to it saves
             sendRequest("/", "updateExperience", {
                 user_id: studentSelect.value,
                 tool: toolSelect.value,
                 level: levelSelect.value
             });
         });
-
+        
         function removeUser(userId) {
             sendRequest("/", "deleteStudent", { user_id: userId });
         }
@@ -193,6 +195,7 @@
                 statusMsg.innerText = "Please enter an ID and Name.";
                 return;
             }
+            //sends student to python so it saves
             sendRequest("/", "addStudent", {
                 id: newId.value,
                 username: newUsername.value,
@@ -204,7 +207,7 @@
             newEmail.value = "";
             newGrade.value = "";
         });
-
+        //asks python for the student list so the table loads when you open the webpage
         window.onload = function () {
             sendRequest("/", "getUsers");
         };
