@@ -128,7 +128,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps(rData).encode("utf8"))
 
-
+#server only starts when you run file directly
 if __name__ == "__main__":
     port = 8000
     server = HTTPServer(("localhost", port), RequestHandler)
