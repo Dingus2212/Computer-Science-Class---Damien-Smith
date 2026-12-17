@@ -20,7 +20,7 @@
     <h2>Makerspace Student Experience</h2>
     <div id="statusMsg">Loading...</div>
 
-    <!-- Update Experience Form with Dropdowns -->
+    <!-- update experience form with dropdowns -->
     <div class="section-box">
         <h3>Update Student Tool Experience</h3>
         <label for="studentSelect">Student:</label>
@@ -34,16 +34,26 @@
             <option value="None">None</option>
             <option value="Beginner">Beginner</option>
             <option value="Intermediate">Intermediate</option>
-            <option value="Expert">Expert</option>
+            <option value="Proficient">Proficient</option>
+            <option value="Master">Master</option>
         </select>
 
         <input type="button" id="updateExpBtn" value="Save Experience">
     </div>
 
-    <!-- Student Overview Table -->
+    <!-- student overview table -->
     <table id="userTable">
         <thead>
-            <tr id="tableHeader"></tr>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Grade</th>
+                <th>
+                    <label for="tableToolSelect">Tool: </label>
+                    <select id="tableToolSelect"></select>
+                </th>
+                <th>Action</th>
+            </tr>
         </thead>
         <tbody id="tableBody"></tbody>
     </table>
@@ -51,7 +61,7 @@
     <!-- Add New Student Form -->
     <div class="section-box">
         <h3>Add Student</h3>
-        <input type="text" id="newId" placeholder="ID (e.g. u_003)">
+        <input type="text" id="newId" placeholder="ID (e.g. u_001)">
         <input type="text" id="newUsername" placeholder="Name">
         <input type="text" id="newEmail" placeholder="Email">
         <input type="text" id="newGrade" placeholder="Grade (e.g. 12)">
@@ -67,58 +77,67 @@
     </ul>
 
     <script>
-    
-        const LEVELS = ["None", "Beginner", "Intermediate", "Expert"];
         let cachedUsers = [];
+        let cachedTools = [];
+
 
         function sendRequest(target, action, value = {}) {
             let xR = new XMLHttpRequest();
             xR.onreadystatechange = function () {
                 if (this.readyState == 4 && this.status == 200) {
-                    console.log("Server Response:", this.responseText);
                     let data = JSON.parse(this.responseText);
 
                     if (data["item"] == "userTable") {
                         statusMsg.innerText = "Loaded student database.";
                         cachedUsers = data["users"];
-                        populateDropdowns(data["users"], data["tools"]);
-                        renderTable(data["users"], data["tools"]);
+                        cachedTools = data["tools"];
+                        populateDropdowns(cachedUsers, cachedTools);
+                        renderTable();
                     }
                     if (data["item"] == "refreshTable") {
                         statusMsg.innerText = data["status"];
                         cachedUsers = data["users"];
-                        populateDropdowns(data["users"], data["tools"]);
-                        renderTable(data["users"], data["tools"]);
+                        cachedTools = data["tools"];
+                        populateDropdowns(cachedUsers, cachedTools);
+                        renderTable();
                     }
                 }
             };
-            let data = {};
-            data["action"] = action;
-            data["value"] = value;
+            let data = { action: action, value: value };
             xR.open("POST", target, true);
             xR.send(JSON.stringify(data));
         }
 
         function populateDropdowns(users, tools) {
-            // Keep track of what was selected before refreshing
+            // keep track of what was selected before refreshing
             let prevStudent = studentSelect.value;
             let prevTool = toolSelect.value;
+            let prevTableTool = tableToolSelect.value;
 
             // Populate Student Dropdown
-            studentSelect.innerHTML = users.map(u => 
+            studentSelect.innerHTML = users.map(u =>
                 `<option value="${u.id}">${u.username} (${u.id})</option>`
             ).join("");
-            if (prevStudent) studentSelect.value = prevStudent;
+            if (prevStudent && users.some(u => u.id === prevStudent)) {
+                studentSelect.value = prevStudent;
+            }
 
-            // Populate Tool Dropdown
-            toolSelect.innerHTML = tools.map(t => 
+            let toolOptions = tools.map(t =>
                 `<option value="${t}">${t}</option>`
             ).join("");
-            if (prevTool) toolSelect.value = prevTool;
+
+            toolSelect.innerHTML = toolOptions;
+            if (prevTool && tools.includes(prevTool)) {
+                toolSelect.value = prevTool;
+            }
+
+            tableToolSelect.innerHTML = toolOptions;
+            if (prevTableTool && tools.includes(prevTableTool)) {
+                tableToolSelect.value = prevTableTool;
+            }
 
             syncLevelDropdown();
         }
-
         // automatically set the level dropdown to match the selected student + tool
         function syncLevelDropdown() {
             let selectedUser = cachedUsers.find(u => u.id === studentSelect.value);
@@ -130,29 +149,21 @@
             }
         }
 
-        function renderTable(users, tools) {
-            let headerHTML = "<th>ID</th><th>Name</th><th>Grade</th>";
-            tools.forEach(tool => {
-                headerHTML += `<th>${tool}</th>`;
-            });
-            headerHTML += "<th>Action</th>";
-            tableHeader.innerHTML = headerHTML;
-
+        function renderTable() {
+            let selectedTool = tableToolSelect.value;
             let bodyHTML = "";
-            users.forEach(user => {
+
+            cachedUsers.forEach(user => {
+                let level = (user.tool_experience && user.tool_experience[selectedTool]) || "None";
                 bodyHTML += `<tr>
                     <td>${user.id}</td>
                     <td>${user.username}</td>
-                    <td>${user.grade || "-"}</td>`;
-
-                tools.forEach(tool => {
-                    let level = (user.tool_experience && user.tool_experience[tool]) || "None";
-                    bodyHTML += `<td>${level}</td>`;
-                });
-
-                bodyHTML += `<td>
-                    <input type="button" value="Delete" onclick="removeUser('${user.id}')">
-                </td></tr>`;
+                    <td>${user.grade || "-"}</td>
+                    <td>${level}</td>
+                    <td>
+                        <input type="button" value="Delete" onclick="removeUser('${user.id}')">
+                    </td>
+                </tr>`;
             });
             tableBody.innerHTML = bodyHTML;
         }
@@ -160,9 +171,12 @@
         // event listeners for the dropdowns & buttons
         studentSelect.addEventListener("change", syncLevelDropdown);
         toolSelect.addEventListener("change", syncLevelDropdown);
+        tableToolSelect.addEventListener("change", renderTable);
 
         updateExpBtn.addEventListener("click", function () {
             if (!studentSelect.value || !toolSelect.value) return;
+             // Switch the table column to the tool you just updated so you see the change right away
+            tableToolSelect.value = toolSelect.value;
             sendRequest("/", "updateExperience", {
                 user_id: studentSelect.value,
                 tool: toolSelect.value,
